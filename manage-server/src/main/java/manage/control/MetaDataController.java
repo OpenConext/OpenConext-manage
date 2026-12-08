@@ -19,7 +19,7 @@ import manage.repository.MetaDataRepository;
 import manage.service.ExporterService;
 import manage.service.ImporterService;
 import manage.service.MetaDataService;
-import manage.shibboleth.FederatedUser;
+import manage.security.FederatedUser;
 import manage.web.ScopeEnforcer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

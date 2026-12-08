@@ -4,7 +4,7 @@ import manage.api.AbstractUser;
 import manage.conf.MetaDataAutoConfiguration;
 import manage.model.EntityType;
 import manage.model.MetaData;
-import manage.shibboleth.FederatedUser;
+import manage.security.FederatedUser;
 
 import java.util.Map;
 

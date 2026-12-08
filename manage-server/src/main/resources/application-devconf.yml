@@ -37,6 +37,20 @@ crypto:
 #  public-key-location: classpath:/invite_public_key.pem
 
 spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          oidcng:
+            client-id: manage.dev.openconext.local
+            client-secret: secret
+            redirect-uri: "https://manage.dev.openconext.local/manage/api/login/oauth2/code/{registrationId}"
+        provider:
+          oidcng:
+            authorization-uri: https://connect.dev.openconext.local/oidc/authorize
+            token-uri: https://connect.dev.openconext.local/oidc/token
+            user-info-uri: https://connect.dev.openconext.local/oidc/userinfo
+            jwk-set-uri: https://connect.dev.openconext.local/oidc/certs
   mail:
     host: mailcatcher
     port: 25

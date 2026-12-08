@@ -71,10 +71,14 @@ metadata_export_path: classpath:/metadata_export
 disabled_metadata_schemas: "organisation.schema.json"
 
 security:
+  # Basic authentication on /manage/api/backdoor for when the OpenID Connect login fails. Use a strong password
   backdoor_user_name: backdoor
   backdoor_password: secret
   api_users_config_path: classpath:/manage-api-users.yml
-  super_user_attribute_name: is-member-of
+  # Where the browser is sent after the OpenID Connect login, must end with a slash
+  gui_url: /
+  # The claim and values that make a user a super-user
+  super_user_attribute_name: edumember_is_member_of
   super_user_values: urn:collab:group:test.surfteams.nl:nl:surfnet:diensten:manage_super_users, urn:collab:group:test.surfteams.nl:nl:surfnet:diensten:manage_super_users_2
 
 # Used in the EncryptionHook, if enabled then the scim_password, eva_token and graph_secret in the provisionings are stored encrypted
@@ -103,6 +107,24 @@ sram:
   sram_rp_entity_id: "https@//oidc.rp"
 
 spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          oidcng:
+            client-id: manage.test2.surfconext.nl
+            client-secret: secret
+            # The external URL of this server, behind a reverse proxy https://<host>/manage/api/login/oauth2/code/oidcng
+            redirect-uri: "http://localhost:8081/manage/api/login/oauth2/code/{registrationId}"
+            authorization-grant-type: authorization_code
+            scope: openid
+        provider:
+          oidcng:
+            authorization-uri: https://connect.test2.surfconext.nl/oidc/authorize
+            token-uri: https://connect.test2.surfconext.nl/oidc/token
+            user-info-uri: https://connect.test2.surfconext.nl/oidc/userinfo
+            jwk-set-uri: https://connect.test2.surfconext.nl/oidc/certs
+            user-name-attribute: sub
   mail:
     host: localhost
     port: 3025
@@ -116,8 +138,8 @@ spring:
 
 cookie:
   secure: false
-  # Options are 'Strict', 'Lax' or 'None'
-  same_site: None
+  # Options are 'Lax' or 'None' ('None' requires secure). 'Strict' breaks the OpenID Connect login
+  same_site: Lax
 
 # We disable all endpoints except health for the load-balancer and info for git information.
 management:

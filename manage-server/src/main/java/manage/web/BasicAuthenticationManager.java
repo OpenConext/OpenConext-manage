@@ -4,7 +4,7 @@ import manage.api.Scope;
 import manage.conf.Features;
 import manage.conf.Product;
 import manage.conf.Push;
-import manage.shibboleth.FederatedUser;
+import manage.security.FederatedUser;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -71,7 +71,7 @@ public class BasicAuthenticationManager implements AuthenticationManager {
                         product,
                         push,
                         environment
-                ), authentication.getCredentials(), authorityList);
+                ), "N/A", authorityList);
     }
 
 }

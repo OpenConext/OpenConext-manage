@@ -15,7 +15,7 @@ import manage.format.SaveURLResource;
 import manage.hook.MetaDataHook;
 import manage.model.*;
 import manage.repository.MetaDataRepository;
-import manage.shibboleth.FederatedUser;
+import manage.security.FederatedUser;
 import org.everit.json.schema.ValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -1,4 +1,4 @@
-package manage.shibboleth;
+package manage.security;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;

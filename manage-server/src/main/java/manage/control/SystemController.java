@@ -8,7 +8,7 @@ import manage.model.MetaData;
 import manage.model.OrphanMetaData;
 import manage.model.PushOptions;
 import manage.repository.MetaDataRepository;
-import manage.shibboleth.FederatedUser;
+import manage.security.FederatedUser;
 import manage.validations.MetaDataValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

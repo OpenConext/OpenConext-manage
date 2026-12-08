@@ -2,12 +2,13 @@ package manage.web;
 
 import manage.api.APIAuthenticationManager;
 import manage.api.APIUserConfiguration;
-import manage.conf.Features;
-import manage.conf.Product;
-import manage.conf.Push;
-import manage.shibboleth.ShibbolethPreAuthenticatedProcessingFilter;
-import manage.shibboleth.ShibbolethUserDetailService;
-import manage.shibboleth.mock.MockShibbolethFilter;
+import manage.security.FederatedUserFactory;
+import manage.security.LocalDevelopmentSuperUserFilter;
+import manage.security.OidcAuthoritiesMapper;
+import oidc.security.CustomOidcUserService;
+import oidc.security.LocalDevelopmentAuthenticationFilter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -16,37 +17,32 @@ import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.core.io.ResourceLoader;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.EnableScheduling;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.authentication.ProviderManager;
-import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
-import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.preauth.AbstractPreAuthenticatedProcessingFilter;
-import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationProvider;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.www.BasicAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.firewall.DefaultHttpFirewall;
 import org.springframework.security.web.firewall.HttpFirewall;
+import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.yaml.snakeyaml.Yaml;
 
-import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Stream;
-
-import static java.util.stream.Collectors.toList;
 
 /**
- * Protect endpoints for the internal JS API with Shibboleth AbstractPreAuthenticatedProcessingFilter.
+ * Protect endpoints for the internal JS API with OpenID Connect.
+ * <p>
+ * Offer a backdoor URL with basic authentication, for when the OpenID Connect login is broken.
  * <p>
  * Protect the internal endpoints for other Server applications with basic authentications.
  * <p>
@@ -57,11 +53,46 @@ import static java.util.stream.Collectors.toList;
 @EnableMethodSecurity
 public class WebSecurityConfigurer {
 
-    @Bean
-    public AuthenticationManager configureGlobal() {
-        PreAuthenticatedAuthenticationProvider authenticationProvider = new PreAuthenticatedAuthenticationProvider();
-        authenticationProvider.setPreAuthenticatedUserDetailsService(new ShibbolethUserDetailService());
-        return new ProviderManager(authenticationProvider);
+    private static final Logger LOG = LoggerFactory.getLogger(WebSecurityConfigurer.class);
+
+    @Autowired
+    private FederatedUserFactory federatedUserFactory;
+
+    @Order(0)
+    @Configuration
+    public static class BackdoorSecurityConfigurationAdapter {
+
+        @Value("${security.backdoor_user_name}")
+        private String user;
+
+        @Value("${security.backdoor_password}")
+        private String password;
+
+        @Bean
+        protected SecurityFilterChain backdoorSecurityFilterChain(HttpSecurity http,
+                                                                  FederatedUserFactory federatedUserFactory) throws Exception {
+            BasicAuthenticationEntryPoint authenticationEntryPoint = new BasicAuthenticationEntryPoint();
+            authenticationEntryPoint.setRealmName("manage");
+
+            BasicAuthenticationFilter authenticationFilter = new BasicAuthenticationFilter(
+                    new BasicAuthenticationManager(user, password,
+                            federatedUserFactory.getFeatureToggles(),
+                            federatedUserFactory.getProduct(),
+                            federatedUserFactory.getPush(),
+                            federatedUserFactory.getEnvironment()),
+                    authenticationEntryPoint);
+            //Store the user in the session, so the GUI can use it
+            authenticationFilter.setSecurityContextRepository(new HttpSessionSecurityContextRepository());
+
+            return http
+                    .securityMatcher(BackdoorController.BACKDOOR_PATH)
+                    .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("SYSTEM"))
+                    .requestCache(cache -> cache.requestCache(new NullRequestCache()))
+                    .exceptionHandling(exceptions -> exceptions
+                            .authenticationEntryPoint(authenticationEntryPoint))
+                    .addFilterBefore(authenticationFilter, BasicAuthenticationFilter.class)
+                    .build();
+        }
     }
 
     @Order(1)
@@ -71,126 +102,54 @@ public class WebSecurityConfigurer {
         @Autowired
         private Environment environment;
 
-        @Value("${features}")
-        private String features;
-
-        @Value("${features}")
-        private String excludedCollections;
-
-        @Value("${product.organization}")
-        private String productOrganization;
-
-        @Value("${product.name}")
-        private String productName;
-
-        @Value("${product.service_provider_feed_url}")
-        private String serviceProviderFeedUrl;
-
-        @Value("${product.jira_base_url}")
-        private String jiraBaseUrl;
-
-        @Value("${product.jira_ticket_prefixes:CXT,SD}")
-        private String jiraTicketPrefixes;
-
-        @Value("${product.show_oidc_rp}")
-        private boolean showOidcRp;
-
-        @Value("${sram.sram_rp_entity_id}")
-        private String sramRpEntityId;
-
-        @Value("${security.backdoor_user_name}")
-        private String user;
-
-        @Value("${security.backdoor_password}")
-        private String password;
-
-        @Value("${push.eb.url}")
-        private String pushUrl;
-
-        @Value("${push.eb.name}")
-        private String pushName;
-
-        @Value("${push.eb.exclude_oidc_rp}")
-        private boolean excludeOidcRP;
-
-        @Value("${push.oidc.url}")
-        private String pushOidcUrl;
-
-        @Value("${push.oidc.name}")
-        private String pushOidcName;
-
-        @Value("${push.pdp.url}")
-        private String pdpPushUri;
-
-        @Value("${push.pdp.enabled}")
-        private boolean pdpEnabled;
-
-        @Value("${push.pdp.name}")
-        private String pdpName;
-
         @Value("${security.super_user_attribute_name}")
         private String superUserAttributeName;
 
         @Value("${security.super_user_values}")
         private String superUserAttributeValuesJoined;
 
-        @Value("${environment}")
-        private String environmentType;
+        @Value("${security.gui_url}")
+        private String guiUrl;
 
         @Bean
-        protected SecurityFilterChain internalSecurityWebFilterChain(HttpSecurity http, AuthenticationManager authenticationManager) throws Exception {
-            List<String> allFeatures = Arrays.stream(Features.values())
-                    .map(Enum::name)
-                    .toList();
-
-            List<Features> featuresList = Stream.of(this.features.split(","))
-                    .filter(feature -> allFeatures.contains(feature.trim().toUpperCase()))
-                    .map(feature -> Features.valueOf(feature.trim().toUpperCase()))
-                    .collect(toList());
-
-            Product product = new Product(productOrganization,
-                productName, serviceProviderFeedUrl, jiraBaseUrl, jiraTicketPrefixes, showOidcRp, sramRpEntityId);
-            Push push = new Push(pushUrl, pushName, pushOidcUrl, pushOidcName, pdpPushUri,pdpName, excludeOidcRP, pdpEnabled);
-
-            BasicAuthenticationEntryPoint authenticationEntryPoint = new BasicAuthenticationEntryPoint();
-            authenticationEntryPoint.setRealmName("manage");
-
+        protected SecurityFilterChain internalSecurityWebFilterChain(HttpSecurity http) throws Exception {
             http
-                    .securityMatcher("/client/**")
+                    .securityMatcher("/client/**", "/oauth2/authorization/**", "/login/oauth2/code/*")
                     .authorizeHttpRequests(auth -> auth
                             .requestMatchers("/client/users/disclaimer").permitAll()
                             .requestMatchers("/client/**").hasRole("ADMIN")
-                            .requestMatchers("/client/**").authenticated()
+                            .anyRequest().authenticated()
                     )
                     .sessionManagement(session -> session
                             .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                     .csrf(csrf -> csrf
                             .requireCsrfProtectionMatcher(new CsrfProtectionMatcher()))
+                    //The GUI is a single page application and handles the redirect back after login itself
+                    .requestCache(cache -> cache.requestCache(new NullRequestCache()))
+                    .oauth2Login(oauth2Login -> oauth2Login
+                            .userInfoEndpoint(userInfo -> userInfo
+                                    .oidcUserService(new CustomOidcUserService(oidcUser -> {
+                                        //Manage does not provision users
+                                    }))
+                                    .userAuthoritiesMapper(new OidcAuthoritiesMapper(
+                                            superUserAttributeName, superUserAttributeValuesJoined)))
+                            .successHandler((request, response, authentication) ->
+                                    response.sendRedirect(guiUrl))
+                            .failureHandler((request, response, exception) -> {
+                                LOG.warn("OpenID Connect login failed", exception);
+                                response.sendRedirect(guiUrl + "login-error.html");
+                            }))
+                    //No redirect for unauthenticated API calls, the GUI starts the login on a 401
                     .exceptionHandling(exceptions -> exceptions
-                            .authenticationEntryPoint(authenticationEntryPoint))
+                            .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                     .addFilterAfter(new CsrfTokenResponseHeaderBindingFilter(), CsrfFilter.class)
-                    .addFilterBefore(new SessionAliveFilter(), CsrfFilter.class)
-                    .addFilterBefore(
-                            new ShibbolethPreAuthenticatedProcessingFilter(
-                                    authenticationManager,
-                                    featuresList,
-                                    product,
-                                    push,
-                                    superUserAttributeName,
-                                    superUserAttributeValuesJoined,
-                                    environmentType),
-                            AbstractPreAuthenticatedProcessingFilter.class
-                    )
-                    .addFilterBefore(
-                            new BasicAuthenticationFilter(
-                                    new BasicAuthenticationManager(user, password, featuresList, product, push, environmentType)),
-                            ShibbolethPreAuthenticatedProcessingFilter.class
-                    );
+                    .addFilterBefore(new SessionAliveFilter(), CsrfFilter.class);
 
             if (environment.acceptsProfiles(Profiles.of("dev"))) {
-                //we can't use @Profile, because we need to add it before the real filter
+                //Avoids an OpenID Connect login for tests and local development
                 http.csrf(AbstractHttpConfigurer::disable);
-                http.addFilterBefore(new MockShibbolethFilter(), ShibbolethPreAuthenticatedProcessingFilter.class);
+                http.addFilterBefore(new LocalDevelopmentAuthenticationFilter(), CsrfFilter.class);
+                http.addFilterAfter(new LocalDevelopmentSuperUserFilter(), LocalDevelopmentAuthenticationFilter.class);
             }
 
             return http.build();
@@ -241,7 +200,7 @@ public class WebSecurityConfigurer {
 
         @Override
         public void addArgumentResolvers(List<HandlerMethodArgumentResolver> argumentResolvers) {
-            argumentResolvers.add(new FederatedUserHandlerMethodArgumentResolver());
+            argumentResolvers.add(new FederatedUserHandlerMethodArgumentResolver(federatedUserFactory));
             argumentResolvers.add(new APIUserHandlerMethodArgumentResolver());
         }
 

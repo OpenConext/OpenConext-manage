@@ -132,7 +132,7 @@ public class MetaDataControllerTest extends AbstractIntegrationTest {
 
         MetaData revision = revisions.get(1);
         assertEquals(reasonForDeletion, revision.getData().get("revisionnote"));
-        assertEquals("saml2_user.com", revision.getRevision().getUpdatedBy());
+        assertEquals("urn:collab:person:example.com:super", revision.getRevision().getUpdatedBy());
     }
 
     @Test
@@ -159,7 +159,7 @@ public class MetaDataControllerTest extends AbstractIntegrationTest {
 
     @Test
     public void post() throws IOException {
-        doPost(true, "saml2_user.com");
+        doPost(true, "urn:collab:person:example.com:super");
     }
 
     @Test
@@ -382,7 +382,7 @@ public class MetaDataControllerTest extends AbstractIntegrationTest {
 
     @Test
     public void putClient() {
-        doPut(true, "saml2_user.com");
+        doPut(true, "urn:collab:person:example.com:super");
     }
 
     @Test

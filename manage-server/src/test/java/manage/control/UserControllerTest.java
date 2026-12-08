@@ -21,6 +21,6 @@ public class UserControllerTest extends AbstractIntegrationTest {
                 .as(new TypeRef<>() {
                 });
         assertFalse(federatedUser.containsKey("password"));
-        assertEquals("saml2_user.com", federatedUser.get("name"));
+        assertEquals("urn:collab:person:example.com:super", federatedUser.get("name"));
     }
 }

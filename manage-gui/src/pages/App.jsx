@@ -13,7 +13,7 @@ import ImportMetaData from "../pages/ImportMetaData";
 import ServerError from "../pages/ServerError";
 import Header from "../components/Header";
 import Navigation from "../components/Navigation";
-import {configuration, me, reportError} from "../api";
+import {configuration, me, reportError, returnToKey} from "../api";
 import "../locale/en";
 import "../locale/nl";
 import Dummy from "./Dummy";
@@ -63,7 +63,7 @@ class App extends React.PureComponent {
         if (alreadyRetried) {
             window.location.href = `${location.protocol}//${location.hostname}${location.port ? ":" + location.port : ""}/error`;
         } else {
-            //302 redirects from Shib are cached by the browser. We force a one-time reload
+            //Redirects can be cached by the browser. We force a one-time reload
             const guid = (S4() + S4() + "-" + S4() + "-4" + S4().substr(0, 3) + "-" + S4() + "-" + S4() + S4() + S4()).toLowerCase();
             window.location.href = `${location.href}?guid=${guid}`;
         }
@@ -77,6 +77,11 @@ class App extends React.PureComponent {
             me().catch(() => this.handleBackendDown())
                 .then(currentUser => {
                     if (currentUser && currentUser.uid) {
+                        const returnTo = sessionStorage.getItem(returnToKey);
+                        if (returnTo) {
+                            sessionStorage.removeItem(returnToKey);
+                            window.history.replaceState(null, "", returnTo);
+                        }
                         configuration().then(configuration =>
                             this.setState({loading: false, currentUser: currentUser, configuration: configuration}));
                         window.document.title = `${currentUser.product.name} - ${currentUser.product.organization}`;

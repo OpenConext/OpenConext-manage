@@ -2,7 +2,15 @@ import spinner from "../lib/Spin";
 import {isEmpty} from "../utils/Utils";
 
 const apiPath = "/manage/api/client/";
+const loginPath = "/manage/api/oauth2/authorization/oidcng";
+export const returnToKey = "manage.returnTo";
 let csrfToken = null;
+
+function login() {
+    //The server redirects to the root after login, remember where the user was
+    sessionStorage.setItem(returnToKey, window.location.pathname + window.location.search);
+    window.location.href = loginPath;
+}
 
 function apiUrl(path) {
     return apiPath + path;
@@ -13,9 +21,10 @@ function validateResponse(showErrorDialog) {
         spinner.stop();
 
         if (!res.ok) {
-            if (res.type === "opaqueredirect") {
-                setTimeout(() => window.location.reload(true), 100);
-                return res;
+            if (res.status === 401) {
+                login();
+                //Never settles, the browser is leaving the page
+                return new Promise(() => {});
             }
             const error = new Error(res.statusText);
             error.response = res;
@@ -47,8 +56,7 @@ function validFetch(path, options, headers = {}, showErrorDialog = true) {
     };
 
     const fetchOptions = Object.assign({}, {headers: contentHeaders}, options, {
-        credentials: "same-origin",
-        redirect: "manual"
+        credentials: "same-origin"
     });
     spinner.start();
     return fetch(apiUrl(path), fetchOptions)

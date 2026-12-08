@@ -12,7 +12,7 @@ export default defineConfig({
         open: true,
         strictPort: true,
         proxy: {
-            '/manage/api/client': {
+            '/manage/api': {
                 target: 'http://localhost:8081',
                 changeOrigin: true,
                 secure: false,

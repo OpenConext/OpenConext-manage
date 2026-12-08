@@ -5,7 +5,7 @@ import manage.api.Scope;
 import manage.exception.EndpointNotAllowed;
 import manage.model.EntityType;
 import manage.model.MetaData;
-import manage.shibboleth.FederatedUser;
+import manage.security.FederatedUser;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

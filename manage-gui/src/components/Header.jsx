@@ -1,7 +1,6 @@
 import React from "react";
 import I18n from "../locale/I18n";
 import PropTypes from "prop-types";
-import {unmountComponentAtNode} from "react-dom";
 import {Link} from "react-router-dom";
 import logoSurfConext from "../images/logo@2x.png";
 import logoOpenConext from "../images/open-conext-logo.png";
@@ -34,10 +33,7 @@ export default class Header extends React.PureComponent {
 
     stop = e => {
         e.preventDefault();
-        const node = document.getElementById("app");
-        unmountComponentAtNode(node);
-        logOut();
-        window.location.href = "/Shibboleth.sso/Logout";
+        logOut().then(() => window.location.href = "/logged-out.html");
     };
 
     render() {

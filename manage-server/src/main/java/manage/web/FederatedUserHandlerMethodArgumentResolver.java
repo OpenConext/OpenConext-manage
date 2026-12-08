@@ -1,11 +1,12 @@
 package manage.web;
 
-import manage.shibboleth.FederatedUser;
+import manage.security.FederatedUser;
+import manage.security.FederatedUserFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.MethodParameter;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
@@ -18,6 +19,12 @@ public class FederatedUserHandlerMethodArgumentResolver implements
 
     private static final Logger LOG = LoggerFactory.getLogger(FederatedUserHandlerMethodArgumentResolver.class);
 
+    private final FederatedUserFactory federatedUserFactory;
+
+    public FederatedUserHandlerMethodArgumentResolver(FederatedUserFactory federatedUserFactory) {
+        this.federatedUserFactory = federatedUserFactory;
+    }
+
     public boolean supportsParameter(MethodParameter methodParameter) {
         return methodParameter.getParameterType().equals(FederatedUser.class);
     }
@@ -27,30 +34,16 @@ public class FederatedUserHandlerMethodArgumentResolver implements
                                          NativeWebRequest webRequest,
                                          WebDataBinderFactory binderFactory) {
         Principal userPrincipal = webRequest.getUserPrincipal();
-        Object principal = null;
-        if (userPrincipal instanceof PreAuthenticatedAuthenticationToken) {
-            PreAuthenticatedAuthenticationToken token = (PreAuthenticatedAuthenticationToken) userPrincipal;
-            principal = token.getPrincipal();
-            if (principal instanceof FederatedUser) {
-                return (FederatedUser) principal;
-            }
-        } else if (userPrincipal instanceof UsernamePasswordAuthenticationToken) {
-            UsernamePasswordAuthenticationToken token = (UsernamePasswordAuthenticationToken) userPrincipal;
-            principal = token.getPrincipal();
-            if (principal instanceof FederatedUser) {
-                return (FederatedUser) principal;
-            }
+        if (userPrincipal instanceof OAuth2AuthenticationToken token) {
+            return federatedUserFactory.create(token);
         }
-        LOG.warn(String.format("Can not extract FederatedUser from " +
-                        "userPrincipal %s " +
-                        "name %s " +
-                        "principal %s " +
-                        "webRequest %s",
-                userPrincipal.getClass().getCanonicalName(),
-                userPrincipal.getName(),
-                principal,
-                webRequest.getDescription(true)
-        ));
+        //The backdoor user
+        if (userPrincipal instanceof UsernamePasswordAuthenticationToken token
+                && token.getPrincipal() instanceof FederatedUser federatedUser) {
+            return federatedUser;
+        }
+        LOG.warn("Can not extract FederatedUser from userPrincipal {} webRequest {}",
+                userPrincipal, webRequest.getDescription(true));
         return null;
     }
 }

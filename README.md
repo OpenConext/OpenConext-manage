@@ -56,6 +56,60 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 When developing, it's convenient to just execute the applications main-method, which is in [Application](manage-server/src/main/java/manage/Application.java). Don't forget
 to set the active profile to dev.
 
+With the `dev` profile you are automatically logged in as a mock super-user by the
+[openconext-oidc-client](https://github.com/OpenConext/openconext-oidc-client) library.
+
+### [OpenID Connect](#openid-connect)
+
+The GUI and its API (`/manage/api/client/**`) are secured with OpenID Connect. Configure the Relying Party with the
+`spring.security.oauth2.client.registration.oidcng` and `spring.security.oauth2.client.provider.oidcng` properties in
+`application.yml`. The redirect URI to register at the OpenID Provider is
+`https://<host>/manage/api/login/oauth2/code/oidcng`.
+
+The Relying Party must meet these requirements:
+
+- The subject type is unspecified (not pairwise), so that `sub` contains the `urn:collab:person:...` identifier that is
+  stored in the revisions.
+- The `name` (or `given_name` and `family_name`), `schac_home_organization` and `edumember_is_member_of` claims are
+  released.
+- Only the users who are allowed to use Manage can log in, as every authenticated user is an administrator.
+
+Members of one of the groups in `security.super_user_values` are super-users. The claim that holds the groups is
+configured with `security.super_user_attribute_name`.
+
+#### [Backdoor](#backdoor)
+
+If logging in with OpenID Connect is broken, browse to `https://<host>/manage/api/backdoor`. The browser asks for the
+`security.backdoor_user_name` and `security.backdoor_password`, after which you are logged in as a super-user. This URL
+is always available, so use a strong password or restrict access to it in the reverse proxy.
+
+#### [Local login](#local-login)
+
+To log in with a real OpenID Provider during development, put your credentials in
+`manage-server/src/main/resources/application-local.yml`, which is not stored in git:
+
+```yaml
+security:
+  gui_url: http://localhost:3006/
+
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          oidcng:
+            client-id: <client id>
+            client-secret: <client secret>
+```
+
+Register `http://localhost:8081/manage/api/login/oauth2/code/oidcng` as redirect URI and start the server with the
+`local` profile instead of `dev`:
+
+```shell
+cd manage-server
+mvn spring-boot:run -Dspring-boot.run.profiles=local
+```
+
 ### [The manage-gui](#manage-gui)
 
 The client is build with react and to get initially started:

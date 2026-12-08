@@ -32,3 +32,4 @@ SPRING_MIGRATION.md
 .claude
 dep.tree
 spieldata
+application-local.yml
