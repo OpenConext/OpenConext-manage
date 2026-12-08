@@ -79,9 +79,10 @@ configured with `security.super_user_attribute_name`.
 
 #### [Backdoor](#backdoor)
 
-If logging in with OpenID Connect is broken, browse to `https://<host>/manage/api/backdoor`. The browser asks for the
+If logging in with OpenID Connect is broken, set `feature_toggles.backdoor_login` to `true` (the default is `false`),
+restart the server and browse to `https://<host>/manage/api/backdoor`. The browser asks for the
 `security.backdoor_user_name` and `security.backdoor_password`, after which you are logged in as a super-user. This URL
-is always available, so use a strong password or restrict access to it in the reverse proxy.
+is reachable by anyone while the toggle is enabled, so use a strong password and disable it again afterwards.
 
 #### [Local login](#local-login)
 
@@ -89,6 +90,9 @@ To log in with a real OpenID Provider during development, put your credentials i
 `manage-server/src/main/resources/application-local.yml`, which is not stored in git:
 
 ```yaml
+feature_toggles:
+  backdoor_login: true
+
 security:
   gui_url: http://localhost:3006/
 

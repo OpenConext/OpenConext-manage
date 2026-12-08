@@ -85,6 +85,15 @@ class OidcLoginTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void backdoorDisabledByDefault() {
+        given().redirects().follow(false)
+                .auth().preemptive().basic("backdoor", "secret")
+                .get("/manage/api/backdoor")
+                .then()
+                .statusCode(404);
+    }
+
+    @Test
     void noBasicAuthenticationOnTheApi() {
         given().auth().preemptive().basic("backdoor", "secret")
                 .get("/manage/api/client/users/me")

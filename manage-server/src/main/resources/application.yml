@@ -22,6 +22,8 @@ environment: prod
 
 feature_toggles:
     allow_secret_public_rp: True
+    # Basic authentication on /manage/api/backdoor for when the OpenID Connect login is broken
+    backdoor_login: False
 
 push:
   eb:
@@ -71,7 +73,7 @@ metadata_export_path: classpath:/metadata_export
 disabled_metadata_schemas: "organisation.schema.json"
 
 security:
-  # Basic authentication on /manage/api/backdoor for when the OpenID Connect login fails. Use a strong password
+  # Credentials for the backdoor, see feature_toggles.backdoor_login. Use a strong password
   backdoor_user_name: backdoor
   backdoor_password: secret
   api_users_config_path: classpath:/manage-api-users.yml

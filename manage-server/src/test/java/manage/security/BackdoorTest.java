@@ -11,7 +11,10 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 
 //Without the dev profile, so the real security is used
-@TestPropertySource(properties = "spring.profiles.active=integration-test")
+@TestPropertySource(properties = {
+        "spring.profiles.active=integration-test",
+        "feature_toggles.backdoor_login=true"
+})
 class BackdoorTest extends AbstractIntegrationTest {
 
     @Override
