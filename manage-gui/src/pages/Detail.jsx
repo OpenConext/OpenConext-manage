@@ -901,7 +901,7 @@ class Detail extends React.PureComponent {
                 args = {info: (metaData.data.arp || {}).enabled ? "" : " (no)"};
                 break;
             case "whitelist":
-                args = {info: allowedAll ? " (*)" : allowedEntities.length === 0 ? " (-)" : ` (${allowedEntities.length})`};
+                args = {info: allowedAll ? " (*)" : (allowedEntities || []).length === 0 ? " (-)" : ` (${allowedEntities.length})`};
                 break;
             case "manipulation":
                 args = {info: isEmpty(metaData.data.manipulation) ? "" : " (1)"}
