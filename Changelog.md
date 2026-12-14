@@ -5,6 +5,8 @@ Starting from version 9.0.0, we note changes and new features per release in thi
 ## Unreleased
 - **Breaking:** the GUI login is OpenID Connect instead of Shibboleth, see the [README](README.md#openid-connect) for the required configuration
 - Renamed the `coin:institution_type` values for IdPs (e.g. `HBO` is now `Hogeschool`), removed `Overig hoger onderwijs`, `Grote technologische instituten` and `OSP`, and migrate existing IdPs (with a revision per changed IdP)
+- Support for IP-ranges in regular policies [#303](https://github.com/OpenConext/OpenConext-pdp/issues/303)
+
 
 ## 9.10.0
 - Add integration tests for OIDC RPs authentication by signed JWT ([OpenConext-oidcng#371](https://github.com/OpenConext/OpenConext-oidcng/issues/371))
