@@ -62,6 +62,7 @@ public class DatabaseControllerUnitTest {
             "pass",
             new ClassPathResource("stepup_config.json"),
             "sbs.test.sram.surf.nl",
+            false,
             new JsonMapper(),
             environment);
 

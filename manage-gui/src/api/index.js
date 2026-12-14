@@ -281,8 +281,27 @@ export function push(includeEB, includeOIDC, includePdP, includeStepUp) {
     }, "PUT", false);
 }
 
+//The server decides (feature_toggles.push_preview_download) if the preview is a file download or JSON for the GUI.
+//Resolves with the JSON, or with undefined after the browser has been instructed to save the file.
 export function pushPreview() {
-    return fetchJson("playground/pushPreview");
+    return validFetch("playground/pushPreview").then(res => {
+        const disposition = res.headers.get("content-disposition") || "";
+        if (!disposition.toLowerCase().startsWith("attachment")) {
+            return res.json();
+        }
+        const match = /filename="?([^";]+)"?/i.exec(disposition);
+        const filename = match ? match[1] : "push-preview-eb.json";
+        return res.blob().then(blob => {
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+        });
+    });
 }
 
 export function pushPreviewOIDC() {

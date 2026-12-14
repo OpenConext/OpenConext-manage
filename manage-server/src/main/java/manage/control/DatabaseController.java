@@ -73,6 +73,7 @@ public class DatabaseController {
     private final RestTemplate pdpRestTemplate;
     private final boolean pdpEnabled;
     private final String sramEntityID;
+    private final boolean pushPreviewDownload;
 
     @Autowired
     DatabaseController(MetaDataRepository metaDataRepository,
@@ -96,6 +97,7 @@ public class DatabaseController {
                        @Value("${push.stepup.password}") String stepUpPassword,
                        @Value("${push.stepup.configuration_file}") Resource stepupConfigurationResource,
                        @Value("${sram.sram_rp_entity_id}") String sramEntityID,
+                       @Value("${feature_toggles.push_preview_download:false}") boolean pushPreviewDownload,
                        ObjectMapper objectMapper,
                        Environment environment) throws IOException {
         this.metaDataRepository = metaDataRepository;
@@ -120,6 +122,7 @@ public class DatabaseController {
         this.stepUpConfiguration = objectMapper.readValue(stepupConfigurationResource.getInputStream(), new TypeReference<>() {
         });
         this.sramEntityID = sramEntityID;
+        this.pushPreviewDownload = pushPreviewDownload;
         this.environment = environment;
     }
 
@@ -373,9 +376,15 @@ public class DatabaseController {
 
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/client/playground/pushPreview")
-    public Map<String, Map<String, Map<String, Object>>> pushPreview() {
+    public ResponseEntity<Map<String, Map<String, Map<String, Object>>>> pushPreview() {
         List<PdpPolicyDefinition> policies = pushPreviewPdP();
-        return doEBPushPreview(policies);
+        Map<String, Map<String, Map<String, Object>>> preview = doEBPushPreview(policies);
+        ResponseEntity.BodyBuilder builder = ResponseEntity.ok();
+        if (pushPreviewDownload) {
+            //The preview is too large to render in the GUI, so instruct the browser to save it as a file
+            builder.header("Content-Disposition", "attachment; filename=\"push-preview-eb.json\"");
+        }
+        return builder.body(preview);
     }
 
     private Map<String, Map<String, Map<String, Object>>> doEBPushPreview(List<PdpPolicyDefinition> policies) {
