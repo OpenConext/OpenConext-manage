@@ -700,6 +700,7 @@ const en = {
         loas: "Level of assurance(s)",
         addLoa: "+ Add new LOA",
         addIp: "+ Add new IP range",
+        ipAddressRange: "IP address range",
         networkAddress: "Lower bound IP address:",
         broadcastAddress: "Higher bound IP address:",
         capacity: "Nbr of IPs in range:",

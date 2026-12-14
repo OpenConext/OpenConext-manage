@@ -8,14 +8,9 @@ import CheckBox from "../CheckBox";
 import {AutoFormat} from "../../utils/AutoformatPolicy";
 import PolicyAttributes from "./PolicyAttributes";
 import PolicyRules from "./PolicyRules";
-import {ipInfo, uniquePolicyName} from "../../api";
+import CidrNotations from "./CidrNotations";
+import {uniquePolicyName} from "../../api";
 import {getNameForLanguage} from "../../utils/Language";
-
-const ipv4Prefixes = [...Array(33).keys()].filter(i => i > 7).map(prefix => ({value: prefix, label: prefix}));
-const ipv6Prefixes = [...Array(129).keys()].filter(i => i > 31 && i % 8 === 0).map(prefix => ({
-    value: prefix,
-    label: prefix
-}));
 
 export default function PolicyForm({
                                        identityProviders = [],
@@ -36,7 +31,7 @@ export default function PolicyForm({
             if (data.type !== "step") {
                 onError("denyAdvice", isEmpty(data.denyAdvice));
                 onError("denyAdviceNl", isEmpty(data.denyAdviceNl));
-                onError("attributes", isEmpty(data.attributes));
+                onError("attributes", isEmpty(data.attributes) && isEmpty(data.cidrNotations));
             } else {
                 onError("loas", isEmpty(data.loas));
             }
@@ -140,8 +135,8 @@ export default function PolicyForm({
     const onChangePolicyType = option => {
         const isRegPolicyNow = option.value === "reg";
         onChange(
-            ["data.type", "data.denyAdvice", "data.denyAdviceNl", "data.attributes", "data.loas", "data.denyRule", "data.description"],
-            [option.value, "", "", [], [], false, ""],
+            ["data.type", "data.denyAdvice", "data.denyAdviceNl", "data.attributes", "data.cidrNotations", "data.loas", "data.denyRule", "data.description"],
+            [option.value, "", "", [], [], [], false, ""],
             false,
             () => {
                 ["denyAdvice", "denyAdviceNl"].forEach(attr => {
@@ -313,67 +308,6 @@ export default function PolicyForm({
         }
     }
 
-    const renderIpInfo = ipInfo =>
-        <section className="ip-info">
-            <div>
-                <span className="label">{I18n.t("policies.networkAddress")}</span>
-                <span>{ipInfo.networkAddress}</span>
-            </div>
-            <div>
-                <span className="label">{I18n.t("policies.broadcastAddress")}</span>
-                <span>{ipInfo.broadcastAddress}</span>
-            </div>
-            {ipInfo.ipv4 &&
-                <div>
-                    <span className="label">{I18n.t("policies.capacity")}</span>
-                    <span>{parseInt(ipInfo.capacity).toLocaleString("nl")}</span>
-                </div>}
-        </section>;
-
-    const addCidrNotation = (e, index) => {
-        stop(e);
-        const newLoas = [...data.loas]
-        const newLoa = newLoas[index];
-        newLoa.cidrNotations = newLoa.cidrNotations ?? [];
-        newLoa.cidrNotations.push({ipAddress: "", prefix: "", index: newLoa.cidrNotations.length});
-        onChange("data.loas", newLoas);
-    }
-
-    const cidrNotationChanged = (loaIndex, cidrIndex, attr, value) => {
-        const newLoas = [...data.loas]
-        const newLoa = newLoas[loaIndex];
-        const cidrNotation = newLoa.cidrNotations[cidrIndex];
-        cidrNotation[attr] = value;
-        onChange("data.loas", newLoas);
-        if (attr === "prefix") {
-            validateIPAddress(null, loaIndex, cidrIndex);
-        }
-    }
-
-    const removeCidrNotation = (loaIndex, cidrIndex) => {
-        const newLoas = [...data.loas]
-        const newLoa = newLoas[loaIndex];
-        newLoa.cidrNotations = newLoa.cidrNotations.filter(cidr => cidr.index !== cidrIndex);
-        onChange("data.loas", newLoas);
-    }
-
-    const validateIPAddress = (e, loaIndex, cidrIndex) => {
-        stop(e);
-        const newLoas = [...data.loas]
-        const loa = newLoas[loaIndex]
-        const cidrNotation = loa.cidrNotations[cidrIndex];
-        ipInfo(cidrNotation.ipAddress, cidrNotation.prefix).then(ipInfo => {
-            cidrNotation.invalid = !ipInfo.networkAddress;
-            if (ipInfo.networkAddress) {
-                cidrNotation.ipInfo = ipInfo;
-                cidrNotation.prefix = ipInfo.prefix;
-            } else {
-                cidrNotation.ipInfo = undefined;
-            }
-            onChange("data.loas", newLoas);
-        });
-    };
-
     const renderLoas = () => {
         return (
             <>
@@ -405,42 +339,12 @@ export default function PolicyForm({
                                                   embedded={true}
                                                   isPlayground={false}
                                 />
-                                <div className="cidr-notations">
-                                    {(loa.cidrNotations || []).length > 0 &&
-                                        <div className="negate">
-                                            <CheckBox name={`cidr-notations-${i}`}
-                                                      value={loa.negateCidrNotation || false}
-                                                      info={I18n.t("policies.negateCidrNotation")}
-                                                      onChange={e => loaChanged("negateCidrNotation", e.target.checked, i, null)}/>
-                                        </div>}
-                                    {(loa.cidrNotations || []).map((cidrNotation, index) =>
-                                        <div key={index} className="cidr-notations">
-                                            <div className="cidr-notation">
-                                                <input type="text"
-                                                       value={cidrNotation.ipAddress}
-                                                       onChange={e => cidrNotationChanged(i, index, "ipAddress", e.target.value)}
-                                                       onBlur={e => validateIPAddress(e, i, index)}
-                                                />
-                                                <span className="cidr-divider">/</span>
-                                                <Select
-                                                    className="policy-cidr-prefix"
-                                                    classNamePrefix="policy-cidr-prefix"
-                                                    onChange={e => cidrNotationChanged(i, index, "prefix", e.value)}
-                                                    value={{label: cidrNotation.prefix, value: cidrNotation.prefix}}
-                                                    options={getPrefixes(cidrNotation)}
-                                                    isSearchable={false}
-                                                />
-                                                <span onClick={() => removeCidrNotation(i, index)}>
-                                                    <i className="fas fa-trash"/>
-                                                </span>
-                                            </div>
-                                            {cidrNotation.invalid &&
-                                                <span className="error">{I18n.t("policies.invalidCidr")}</span>}
-                                            {cidrNotation.ipInfo && renderIpInfo(cidrNotation.ipInfo)}
-                                        </div>)}
-                                    <a href="#" className="add-cidr-notation"
-                                       onClick={e => addCidrNotation(e, i)}>{I18n.t("policies.addIp")}</a>
-                                </div>
+                                <CidrNotations cidrNotations={loa.cidrNotations || []}
+                                               setCidrNotations={cidrNotations => loaChanged("cidrNotations", cidrNotations, i, null)}
+                                               negate={loa.negateCidrNotation}
+                                               setNegate={negate => loaChanged("negateCidrNotation", negate, i, null)}
+                                               name={`cidr-notations-${i}`}
+                                />
                             </div>
                         </div>
                     )}
@@ -470,6 +374,8 @@ export default function PolicyForm({
                     allAttributesMustMatch={data.allAttributesMustMatch}
                     allowedAttributes={policyAttributes}
                     setAttributes={(attributes, callback) => onChange("data.attributes", attributes, false, callback)}
+                    cidrNotations={data.cidrNotations || []}
+                    setCidrNotations={(cidrNotations, callback) => onChange("data.cidrNotations", cidrNotations, false, callback)}
                     includeNegate={false}
                     isRequired={true}
                     isPlayground={false}
@@ -530,14 +436,6 @@ export default function PolicyForm({
             </div>
         );
     }
-
-    const getPrefixes = cidrNotation => {
-        if (cidrNotation.invalid || !cidrNotation.ipInfo || isEmpty(cidrNotation.ipInfo.networkAddress)) {
-            return [];
-        }
-        return cidrNotation.ipInfo.ipv4 ? ipv4Prefixes : ipv6Prefixes;
-    };
-
 
     const renderActive = () => {
         return (

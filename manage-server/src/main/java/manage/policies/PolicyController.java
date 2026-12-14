@@ -89,6 +89,9 @@ public class PolicyController {
     @PostMapping("/internal/protected/policies")
     public PdpPolicyDefinition create(APIUser apiUser, @RequestBody PdpPolicyDefinition policyDefinition) {
         this.initialPolicyValues(apiUser, policyDefinition, true);
+        if (policyDefinition.getCidrNotations() == null) {
+            policyDefinition.setCidrNotations(new ArrayList<>());
+        }
         policyIdpAccessEnforcer.actionAllowed(policyDefinition, PolicyAccess.WRITE, apiUser, true);
         Map<String, Object> data = objectMapper.convertValue(policyDefinition, new TypeReference<>() {
         });
@@ -108,6 +111,10 @@ public class PolicyController {
         String authenticatingAuthorityName = (String) existingMetaData.getData().get("authenticatingAuthorityName");
         //This is needed to check if the action is allowed
         policyDefinition.setAuthenticatingAuthorityName(authenticatingAuthorityName);
+        if (policyDefinition.getCidrNotations() == null) {
+            //Clients unaware of cidrNotations (e.g. Dashboard) must not remove the existing IP restrictions
+            policyDefinition.setCidrNotations(PdpPolicyDefinition.convertCidrNotations(existingMetaData.getData().get("cidrNotations")));
+        }
         policyIdpAccessEnforcer.actionAllowed(policyDefinition, PolicyAccess.WRITE, apiUser, true);
 
         Map<String, Object> data = objectMapper.convertValue(policyDefinition, new TypeReference<>() {

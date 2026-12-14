@@ -15,7 +15,7 @@ import {
 import Select from "./Select";
 import {getNameForLanguage} from "../utils/Language";
 import {isEmpty, stop} from "../utils/Utils";
-import PolicyAttributes from "./metadata/PolicyAttributes";
+import PolicyAttributes, {IP_ADDRESS_ATTRIBUTE} from "./metadata/PolicyAttributes";
 import {setFlash} from "../utils/Flash";
 
 const providerOptions = provider => ({
@@ -85,7 +85,9 @@ export default function PolicyPlayground() {
         setSelectedIdentityProvider(policyIdentityProvider[0]);
         if (policyConf.data.type === "reg") {
             const attrs = policyConf.data.attributes;
-            setAttributes(attrs);
+            const ipAddresses = (policyConf.data.cidrNotations || [])
+                .map(cidr => ({name: IP_ADDRESS_ATTRIBUTE, value: cidr.ipAddress}));
+            setAttributes(attrs.concat(ipAddresses));
         } else {
             const loas = policyConf.data.loas;
             if (!isEmpty(loas)) {
@@ -94,7 +96,7 @@ export default function PolicyPlayground() {
                     .map(loa => loa.cidrNotations)
                     .flat()
                     .map(cidr => cidr.ipAddress)
-                    .map(ip => ({name: "urn:mace:surfnet.nl:collab:xacml-attribute:ip-address", value: ip}));
+                    .map(ip => ({name: IP_ADDRESS_ATTRIBUTE, value: ip}));
                 setAttributes(attrs.concat(ipAddresses))
             }
         }

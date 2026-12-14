@@ -45,6 +45,10 @@ public class PdpPolicyDefinition {
 
     private List<PdpAttribute> attributes = new ArrayList<>();
 
+    //Only for regular policies; step policies have cidrNotations per LoA. No initializer on purpose: null means
+    //'not sent' (e.g. by Dashboard) and the existing cidrNotations are then preserved on update
+    private List<CidrNotation> cidrNotations;
+
     private List<LoA> loas = new ArrayList<>();
 
     private boolean denyRule;
@@ -101,10 +105,10 @@ public class PdpPolicyDefinition {
                             (boolean) attr.getOrDefault("negated", false),
                             (int) attr.getOrDefault("groupID", 0)))
                         .collect(Collectors.toList()),
-                    ((List<Map<String, Object>>) m.getOrDefault("cidrNotations", new ArrayList<>())).stream()
-                        .map(cidr -> new CidrNotation((String) cidr.get("ipAddress"), (Integer) cidr.get("prefix"))).collect(Collectors.toList())
+                    convertCidrNotations(m.get("cidrNotations"))
                 );
             }).collect(toList());
+        this.cidrNotations = convertCidrNotations(data.get("cidrNotations"));
         this.denyRule = (boolean) data.getOrDefault("denyRule", false);
         this.allAttributesMustMatch = (boolean) data.getOrDefault("allAttributesMustMatch", false);
         this.userDisplayName = (String) data.get("userDisplayName");
@@ -121,6 +125,15 @@ public class PdpPolicyDefinition {
 
     private List<String> convertProviders(Map<String, Object> data, String name) {
         return ((List<Map<String, String>>) data.get(name)).stream().map(m -> m.get("name")).collect(Collectors.toList());
+    }
+
+    static List<CidrNotation> convertCidrNotations(Object cidrNotations) {
+        if (cidrNotations == null) {
+            return new ArrayList<>();
+        }
+        return ((List<Map<String, Object>>) cidrNotations).stream()
+            .map(cidr -> new CidrNotation((String) cidr.get("ipAddress"), (Integer) cidr.get("prefix")))
+            .collect(Collectors.toList());
     }
 
     public static void updateProviderStructure(Map<String, Object> data) {

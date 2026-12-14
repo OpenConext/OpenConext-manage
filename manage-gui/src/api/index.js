@@ -148,7 +148,7 @@ export function validation(format, value) {
 
 export function ipInfo(ipAddress, networkPrefix) {
     const networkPrefixParam = isEmpty(networkPrefix) ? "" : "&networkPrefix=" + networkPrefix;
-    return fetchJson("/ipinfo?ipAddress=" + encodeURIComponent(ipAddress) + networkPrefixParam);
+    return fetchJson("ipinfo?ipAddress=" + encodeURIComponent(ipAddress) + networkPrefixParam);
 }
 
 export function fetchEnumValues(fetchValue) {

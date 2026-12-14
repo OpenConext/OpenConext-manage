@@ -4,6 +4,7 @@ import manage.api.AbstractUser;
 import manage.conf.MetaDataAutoConfiguration;
 import manage.model.EntityType;
 import manage.model.MetaData;
+import manage.policies.IPAddressProvider;
 import org.everit.json.schema.Schema;
 import org.everit.json.schema.ValidationException;
 import org.springframework.util.CollectionUtils;
@@ -52,8 +53,14 @@ public class PolicyValidationHook extends MetaDataHookAdapter {
                 failures.add(new ValidationException(schema, "Deny advice is required for regular policies", "denyAdvice", null));
             }
             List<Map<String, Object>> attributes = (List<Map<String, Object>>) data.get("attributes");
-            if (CollectionUtils.isEmpty(attributes) || attributes.stream().anyMatch(this::invalidAttribute)) {
-                failures.add(new ValidationException(schema, "One or more attributes with non-empty value(s) are required for regular policies", "attributes", null));
+            List<Map<String, Object>> cidrNotations = (List<Map<String, Object>>) data.get("cidrNotations");
+            boolean noAttributes = CollectionUtils.isEmpty(attributes);
+            if ((noAttributes && CollectionUtils.isEmpty(cidrNotations)) ||
+                    (!noAttributes && attributes.stream().anyMatch(this::invalidAttribute))) {
+                failures.add(new ValidationException(schema, "One or more attributes with non-empty value(s) or IP address ranges are required for regular policies", "attributes", null));
+            }
+            if (!CollectionUtils.isEmpty(cidrNotations) && cidrNotations.stream().anyMatch(this::invalidCidrNotation)) {
+                failures.add(new ValidationException(schema, "One or more IP address ranges are invalid", "cidrNotations", null));
             }
         } else {
             List<Map<String, Object>> loas = (List<Map<String, Object>>) data.get("loas");
@@ -71,6 +78,13 @@ public class PolicyValidationHook extends MetaDataHookAdapter {
 
     private boolean invalidAttribute(Map<String, Object> attribute) {
         return !StringUtils.hasText((String) attribute.get("value"));
+    }
+
+    private boolean invalidCidrNotation(Map<String, Object> cidrNotation) {
+        Object prefix = cidrNotation.get("prefix");
+        return !(cidrNotation.get("ipAddress") instanceof String ipAddress) ||
+                !(prefix instanceof Number number) ||
+                !IPAddressProvider.isValidCidrNotation(ipAddress, number.intValue());
     }
 
 }

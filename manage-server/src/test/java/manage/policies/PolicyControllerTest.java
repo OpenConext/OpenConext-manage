@@ -6,6 +6,7 @@ import manage.model.EntityType;
 import manage.model.MetaData;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.query.Query;
+import tools.jackson.core.type.TypeReference;
 
 import java.util.List;
 import java.util.Map;
@@ -169,6 +170,60 @@ public class PolicyControllerTest extends AbstractIntegrationTest {
                 .as(new TypeRef<>() {
                 });
         assertEquals(2, revisions.size());
+    }
+
+    @Test
+    public void updateWithoutCidrNotationsPreservesExisting() {
+        PdpPolicyDefinition policy = getPolicy13();
+        policy.setCidrNotations(List.of(new CidrNotation("192.168.1.0", 24)));
+        putPolicy(policy);
+
+        PdpPolicyDefinition policyWithCidrNotations = getPolicy13();
+        assertEquals(1, policyWithCidrNotations.getCidrNotations().size());
+        //The ipInfo is calculated when retrieving the policy
+        assertEquals("192.168.1.255", policyWithCidrNotations.getCidrNotations().get(0).getIpInfo().getBroadcastAddress());
+
+        //Mimic Dashboard which does not know about cidrNotations
+        Map<String, Object> policyAsMap = objectMapper.convertValue(policyWithCidrNotations, new TypeReference<>() {
+        });
+        policyAsMap.remove("cidrNotations");
+        policyAsMap.put("description", "Changed by Dashboard");
+        putPolicy(policyAsMap);
+
+        MetaData metaData = given()
+                .when()
+                .get("manage/api/client/metadata/policy/13")
+                .as(MetaData.class);
+        assertEquals("Changed by Dashboard", metaData.getData().get("description"));
+        List<Map<String, Object>> cidrNotations = (List<Map<String, Object>>) metaData.getData().get("cidrNotations");
+        assertEquals(1, cidrNotations.size());
+        assertEquals("192.168.1.0", cidrNotations.get(0).get("ipAddress"));
+    }
+
+    private PdpPolicyDefinition getPolicy13() {
+        return given()
+                .auth()
+                .preemptive()
+                .basic("dashboard", "secret")
+                .headers(this.headers())
+                .when()
+                .header("Content-type", "application/json")
+                .get("manage/api/internal/protected/policies/13")
+                .as(PdpPolicyDefinition.class);
+    }
+
+    private void putPolicy(Object policy) {
+        given()
+                .auth()
+                .preemptive()
+                .basic("dashboard", "secret")
+                .headers(this.headers())
+                .body(policy)
+                .when()
+                .header("Content-type", "application/json")
+                .put("manage/api/internal/protected/policies")
+                .then()
+                .statusCode(200);
     }
 
     @Test

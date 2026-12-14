@@ -2097,6 +2097,65 @@ public class MetaDataControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    public void flowRegPolicyWithCidrNotationsOnly() {
+        Map<String, Object> data = readValueFromFile("/json/valid_policy_reg.json");
+        data.put("attributes", new ArrayList<>());
+        data.put("cidrNotations", List.of(Map.of("ipAddress", "192.168.1.0", "prefix", 24)));
+        MetaData metaData = new MetaData(EntityType.PDP.getType(), data);
+        MetaData newMetaData = given()
+            .when()
+            .body(metaData)
+            .header("Content-type", "application/json")
+            .post("manage/api/client/metadata")
+            .as(MetaData.class);
+        MetaData retrievedMetaData = given()
+            .when()
+            .get("manage/api/client/metadata/policy/" + newMetaData.getId())
+            .as(MetaData.class);
+        assertEquals(0, ((List) retrievedMetaData.getData().get("attributes")).size());
+        List<Map<String, Object>> cidrNotations = (List<Map<String, Object>>) retrievedMetaData.getData().get("cidrNotations");
+        assertEquals(1, cidrNotations.size());
+        assertEquals("192.168.1.0", cidrNotations.get(0).get("ipAddress"));
+    }
+
+    @Test
+    public void regPolicyWithoutAttributesAndCidrNotations() {
+        Map<String, Object> data = readValueFromFile("/json/valid_policy_reg.json");
+        data.put("attributes", new ArrayList<>());
+        data.put("cidrNotations", new ArrayList<>());
+        Map<String, Object> result = postInvalidPolicy(data);
+        assertTrue(((String) result.get("validations")).contains("IP address ranges are required for regular policies"));
+    }
+
+    @Test
+    public void regPolicyWithInvalidCidrNotations() {
+        List.of(
+                Map.of("ipAddress", "localhost", "prefix", 24),
+                Map.of("ipAddress", "192.168.1.0", "prefix", 33),
+                Map.of("ipAddress", "2001:db8::", "prefix", 129),
+                Map.of("ipAddress", "", "prefix", 24)
+            )
+            .forEach(cidrNotation -> {
+                Map<String, Object> data = readValueFromFile("/json/valid_policy_reg.json");
+                data.put("cidrNotations", List.of(cidrNotation));
+                Map<String, Object> result = postInvalidPolicy(data);
+                assertTrue(((String) result.get("validations")).contains("One or more IP address ranges are invalid"),
+                    "Expected invalid cidrNotation: " + cidrNotation);
+            });
+    }
+
+    private Map<String, Object> postInvalidPolicy(Map<String, Object> data) {
+        MetaData metaData = new MetaData(EntityType.PDP.getType(), data);
+        return given()
+            .when()
+            .body(metaData)
+            .header("Content-type", "application/json")
+            .post("manage/api/client/metadata")
+            .as(new TypeRef<>() {
+            });
+    }
+
+    @Test
     public void policyMetaDataRegularValidation() {
         Map<String, Object> data = readValueFromFile("/metadata_templates/policy.template.json");
         MetaData metaData = new MetaData(EntityType.PDP.getType(), data);

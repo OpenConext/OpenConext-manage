@@ -5,6 +5,11 @@ import I18n from "../../locale/I18n";
 import {Select} from "../index";
 import {groupPolicyAttributes, isEmpty, stop} from "../../utils/Utils";
 import CheckBox from "../CheckBox";
+import CidrNotations from "./CidrNotations";
+
+//The XACML attribute PdP uses for the IP address of the user. Only a pseudo attribute in the GUI, the IP ranges
+//are stored in the top-level cidrNotations of the (regular) policy and not in the attributes
+export const IP_ADDRESS_ATTRIBUTE = "urn:mace:surfnet.nl:collab:xacml-attribute:ip-address";
 
 export default function PolicyAttributes({
                                              attributes = [],
@@ -15,18 +20,26 @@ export default function PolicyAttributes({
                                              embedded,
                                              includeNegate,
                                              isRequired,
-                                             isPlayground
+                                             isPlayground,
+                                             cidrNotations = [],
+                                             setCidrNotations
                                          }) {
 
-    const hasAttributes = (propagateError = true) => {
+    //Only regular policies pass setCidrNotations, LoA's of step policies have their own IP ranges
+    const includeCidrNotations = typeof setCidrNotations === "function";
+
+    const hasAttributes = (propagateError = true, newAttributes = attributes, newCidrNotations = cidrNotations) => {
         if (!isRequired) {
             return true;
         }
-        const attributesEmpty = isEmpty(attributes) || attributes.every(attr => isEmpty(attr.value));
+        const attributesEmpty = isEmpty(newAttributes) || newAttributes.every(attr => isEmpty(attr.value));
+        const cidrNotationsEmpty = !includeCidrNotations || isEmpty(newCidrNotations) ||
+            newCidrNotations.every(cidr => isEmpty(cidr.ipAddress));
+        const empty = attributesEmpty && cidrNotationsEmpty;
         if (propagateError) {
-            onError("attributes", attributesEmpty);
+            onError("attributes", empty);
         }
-        return !attributesEmpty;
+        return !empty;
     }
 
     const deleteAttribute = (name, nameWithGroupPostfix) => {
@@ -41,6 +54,10 @@ export default function PolicyAttributes({
     }
 
     const addAttribute = option => {
+        if (option.value === IP_ADDRESS_ATTRIBUTE) {
+            setCidrNotations([{ipAddress: "", prefix: ""}]);
+            return;
+        }
         const newAttributes = [...attributes];
         const numberOfDuplicatedAttr = newAttributes.filter(attr => attr.name === option.value).length;
         const groupID = numberOfDuplicatedAttr === 0 ? 0 : (numberOfDuplicatedAttr + 1);
@@ -69,6 +86,36 @@ export default function PolicyAttributes({
         newAttributes.push({name: name, value: "", negated: false, groupID: groupID});
         setAttributes(newAttributes);
     }
+
+    const changeCidrNotations = newCidrNotations => {
+        setCidrNotations(newCidrNotations, () => hasAttributes(true, attributes, newCidrNotations));
+    }
+
+    const attributeOptions = () => {
+        if (!includeCidrNotations || !isEmpty(cidrNotations)) {
+            return allowedAttributes;
+        }
+        return [...allowedAttributes, {value: IP_ADDRESS_ATTRIBUTE, label: I18n.t("policies.ipAddressRange")}];
+    }
+
+    const renderCidrNotations = hasPrecedingAttributes =>
+        <div className="attribute-container">
+            {(!isPlayground && hasPrecedingAttributes) && <span className="logical-separator top">
+                {I18n.t(allAttributesMustMatch ? "policies.andShort" : "policies.orShort")}
+            </span>}
+            <div className="attribute">
+                <input className="max"
+                       type="text"
+                       disabled={true}
+                       value={`${I18n.t("policies.ipAddressRange")} - ${IP_ADDRESS_ATTRIBUTE}`}/>
+                <span onClick={() => changeCidrNotations([])}>
+                    <i className="fas fa-trash"/>
+                </span>
+            </div>
+            <CidrNotations cidrNotations={cidrNotations}
+                           setCidrNotations={changeCidrNotations}
+                           className="policy-attribute-cidr-notations"/>
+        </div>;
 
     const resolveAttributeLabel = name => {
         return allowedAttributes.find(attr => attr.value === name)?.label;
@@ -126,11 +173,13 @@ export default function PolicyAttributes({
                     );
                 }
             )}
+            {(includeCidrNotations && !isEmpty(cidrNotations)) &&
+                renderCidrNotations(Object.keys(groupedAttributes).length > 0)}
             <Select
                 className="policy-select max"
                 onChange={addAttribute}
                 value={null}
-                options={allowedAttributes}
+                options={attributeOptions()}
                 placeholder={I18n.t("policies.addAttribute")}
                 isSearchable={false}
             />

@@ -32,12 +32,12 @@ export const AutoFormat = {
 
     },
 
-    cidrNotations: function (loa, passedCidrNotations, allAttributesMustMatch, hasAttributes) {
-        if (passedCidrNotations.length === 0) {
+    cidrNotations: function (negateCidrNotation, passedCidrNotations, allAttributesMustMatch, hasAttributes) {
+        if (isEmpty(passedCidrNotations)) {
             return "";
         }
         let res = hasAttributes ? (allAttributesMustMatch ? " and" : " or") : "";
-        const negate = loa.negateCidrNotation ? "NOT " : "";
+        const negate = negateCidrNotation ? "NOT " : "";
         res += " with an IP address " + negate + "in the range(s): ";
         const lines = passedCidrNotations.map(notation => this.addQuotes(notation.ipAddress + "/" + notation.prefix));
         return res + lines.join(" or ");
@@ -60,7 +60,7 @@ export const AutoFormat = {
                 txt = txt + " when " + attrLoa;
             }
 
-            const cidrNotationTxt = this.cidrNotations(loa, loa.cidrNotations, loa.allAttributesMustMatch, loa.attributes.length > 0);
+            const cidrNotationTxt = this.cidrNotations(loa.negateCidrNotation, loa.cidrNotations, loa.allAttributesMustMatch, loa.attributes.length > 0);
             txt = txt + cidrNotationTxt;
             return txt;
         }).join(" and he /she ");
@@ -72,7 +72,11 @@ export const AutoFormat = {
         if (policy.type === "step") {
             description = "A user" + idps + loasTxt + " when accessing " + spText;
         } else {
-            description = "A user" + idps + " is " + only + " allowed to access " + spText + " when" + " " + attributes;
+            let cidrNotationTxt = this.cidrNotations(false, policy.cidrNotations, policy.allAttributesMustMatch, attrs.length > 0);
+            if (isEmpty(attrs)) {
+                cidrNotationTxt = cidrNotationTxt.replace(" with an IP address", "the user has an IP address");
+            }
+            description = "A user" + idps + " is " + only + " allowed to access " + spText + " when" + " " + attributes + cidrNotationTxt;
         }
         return description;
     }

@@ -2,6 +2,39 @@
   "$schema": "http://json-schema.org/draft-04/schema#",
   "title": "policy",
   "order": 7,
+  "definitions": {
+    "cidrNotation": {
+      "type": "object",
+      "properties": {
+        "ipAddress": {
+          "type": "string"
+        },
+        "prefix": {
+          "type": "integer"
+        },
+        "ipInfo": {
+          "type": "object",
+          "properties": {
+            "networkAddress": {
+              "type": "string"
+            },
+            "broadcastAddress": {
+              "type": "string"
+            },
+            "capacity": {
+              "type": "number"
+            },
+            "ipv4": {
+              "type": "boolean"
+            },
+            "prefix": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    }
+  },
   "type": "object",
   "properties": {
     "eid": {
@@ -105,6 +138,12 @@
         }
       }
     },
+    "cidrNotations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/cidrNotation"
+      }
+    },
     "loas": {
       "type": "array",
       "items": {
@@ -142,35 +181,7 @@
           "cidrNotations": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "ipAddress": {
-                  "type": "string"
-                },
-                "prefix": {
-                  "type": "integer"
-                },
-                "ipInfo": {
-                  "type": "object",
-                  "properties": {
-                    "networkAddress": {
-                      "type": "string"
-                    },
-                    "broadcastAddress": {
-                      "type": "string"
-                    },
-                    "capacity": {
-                      "type": "number"
-                    },
-                    "ipv4": {
-                      "type": "boolean"
-                    },
-                    "prefix": {
-                      "type": "integer"
-                    }
-                  }
-                }
-              }
+              "$ref": "#/definitions/cidrNotation"
             }
           }
         }
