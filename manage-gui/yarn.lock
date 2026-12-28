@@ -901,10 +901,10 @@
     remark-github-blockquote-alert "^1.0.0"
     unist-util-visit "^5.0.0"
 
-"@uiw/react-md-editor@^4.2.4":
-  version "4.2.4"
-  resolved "https://registry.yarnpkg.com/@uiw/react-md-editor/-/react-md-editor-4.2.4.tgz#e129b46bf1b70ee97eba8e086c7e97a5e82c7944"
-  integrity sha512-rQHZdymtXP3rnhOfFxNDZnVLE9mhFdkQWQwZ62MhQGl6paHXOM377blKUMt/Ud66h9nbDk9gK1oXKS38l9D7kw==
+"@uiw/react-md-editor@^4.2.8":
+  version "4.2.8"
+  resolved "https://registry.yarnpkg.com/@uiw/react-md-editor/-/react-md-editor-4.2.8.tgz#1601866c6257fd76bb422898ed2ac3dd7d023f0f"
+  integrity sha512-rS78UNe2E2bEW5RP+bjIB8/z1i3cwhIzcsu4DyE7MUV8x5HprnwH8giMFGAD34BdT2bpA8yTSxE2O4h+eaMcWw==
   dependencies:
     "@babel/runtime" "^7.14.6"
     "@uiw/react-markdown-preview" "^5.2.0"
